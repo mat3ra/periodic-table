@@ -24,6 +24,9 @@ export const UNITS = {
     },
 };
 
+/** Conversion coefficients in the form `tree[fromUnit][toUnit]`. */
+type ConversionTree = Record<string, Record<string, number>>;
+
 /**
  * Conversion coefficients based on data taken from Wikipedia (date accessed: 05/20/2022)
  *
@@ -31,7 +34,7 @@ export const UNITS = {
  *   - https://en.wikipedia.org/wiki/Hartree
  *   - https://en.wikipedia.org/wiki/Hartree_atomic_units
  */
-export const CONVERSION = {
+export const CONVERSION: Record<keyof typeof UNITS, ConversionTree> = {
     length: {
         [UNITS.length.angstrom]: {
             [UNITS.length.picometer]: 100,
