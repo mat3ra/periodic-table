@@ -1,29 +1,55 @@
-import ELEMENT_BONDS from "../../element-bonds.json";
-import ELEMENT_COLORS from "../../element-colors.json";
+import ELEMENT_BONDS_DATA from "../../element-bonds.json";
+import ELEMENT_COLORS_DATA from "../../element-colors.json";
 import PERIODIC_TABLE_DATA from "../../periodic-table.json";
 // eslint-disable-next-line import/no-cycle
 import { ChemicalElement } from "./element";
 import { UNITS } from "./units";
+
+/** Numeric property. Unknown values are stored as an empty string. */
+type NumericProperty = number | "";
+
+/** Property that can carry a note next to the number, e.g. "14.267 (H-H)". */
+type AnnotatedProperty = number | string;
 
 export interface PeriodicTableEntry {
     name: string;
     symbol: string;
     atomic_number: number;
     atomic_mass: number;
-    atomic_radius_pm: number | ""; // empty string if unknown
-    covalent_radius_pm?: number | ""; // empty string if unknown
-    van_der_waals_radius_pm?: number | ""; // empty string if unknown
-    pauling_negativity?: number | ""; // empty string if unknown;
-    electron_configuration?: number | ""; // empty string if unknown
-    group?: number | null;
-    period?: number | null;
+    density_g_per_cm3: AnnotatedProperty;
+    melting_point_K: NumericProperty;
+    boiling_point_K: NumericProperty;
+    atomic_radius_pm: NumericProperty;
+    covalent_radius_pm: NumericProperty;
+    ionic_radius_pm: NumericProperty;
+    van_der_Waals_radius_pm: NumericProperty;
+    atomic_volume_cm3_per_mol: NumericProperty;
+    specific_heat_J_g_mol: AnnotatedProperty;
+    fusion_heat_kJ_mol: AnnotatedProperty;
+    evaporation_heat_kJ_mol: AnnotatedProperty;
+    thermal_conductivity_25C_W_m_K: AnnotatedProperty;
+    pauling_negativity: NumericProperty;
+    first_ionizing_kJ_mol: AnnotatedProperty;
+    oxidation_states: AnnotatedProperty;
+    electronic_configuration: string;
+    lattice_structure: string;
+    lattice_constant_ang: NumericProperty;
 }
 
 export interface PeriodicTable {
     [symbol: string]: PeriodicTableEntry;
 }
 
-const PERIODIC_TABLE: PeriodicTable = PERIODIC_TABLE_DATA as PeriodicTable;
+export interface ElementsBond {
+    elements: string[];
+    energy: { value: NumericProperty; units: string };
+    length: { value: number; units: string };
+    order?: number;
+}
+
+const ELEMENT_BONDS: ElementsBond[] = ELEMENT_BONDS_DATA;
+const ELEMENT_COLORS: Record<string, string> = ELEMENT_COLORS_DATA;
+const PERIODIC_TABLE = PERIODIC_TABLE_DATA as PeriodicTable;
 
 export { ELEMENT_BONDS };
 export { PERIODIC_TABLE };
@@ -37,7 +63,7 @@ export { UNITS };
  * @returns {number}
  */
 export function getElectronegativity(symbol: string) {
-    const config = (PERIODIC_TABLE as PeriodicTable)[symbol] as PeriodicTableEntry;
+    const config = PERIODIC_TABLE[symbol];
     return config ? config.pauling_negativity : 0; // return zero if value cannot be accessed by symbol
 }
 
@@ -50,11 +76,11 @@ export function getElectronegativity(symbol: string) {
  * @returns {Array}
  */
 export function filterBondsDataByElementsAndOrder(
-    bondsData: any[],
+    bondsData: ElementsBond[],
     element1: string,
     element2: string,
-    order = undefined,
-) {
+    order?: number,
+): ElementsBond[] {
     return bondsData.filter((b) => {
         return (
             b.elements.sort().toString() === [element1, element2].sort().toString() &&
@@ -64,7 +90,15 @@ export function filterBondsDataByElementsAndOrder(
 }
 
 /**
+ * Converts a radius from picometers to angstroms. Unknown radii are returned as 0.
+ */
+function convertRadiusToAngstrom(radius: NumericProperty): number {
+    return radius === "" ? 0 : radius / 100;
+}
+
+/**
  * Returns default bond data for given elements. The sum of covalent radii is used as the default bond length.
+ * An unknown covalent radius counts as 0.
  * @param element1 {String} symbol of the first element
  * @param element2 {String} symbol of the second element
  * @param order {Number} the bond number
@@ -73,24 +107,14 @@ export function filterBondsDataByElementsAndOrder(
 export function defaultElementsBondsDataEntry(
     element1: string,
     element2: string,
-    order = undefined,
-) {
-    let element1CovalentRadius, element2CovalentRadius;
-    if (
-        !PERIODIC_TABLE[element1].covalent_radius_pm ||
-        !PERIODIC_TABLE[element2].covalent_radius_pm
-    ) {
-        console.warn(
-            `Invalid element symbol(s) provided: ${!PERIODIC_TABLE[element1] ? element1 : ""} ${
-                !PERIODIC_TABLE[element2] ? element2 : ""
-            }`,
-        );
-        element1CovalentRadius = 1.0; // default covalent radius in angstroms
-        element2CovalentRadius = 1.0; // default covalent radius in angstroms
-    } else {
-        element1CovalentRadius = PERIODIC_TABLE[element1].covalent_radius_pm / 100;
-        element2CovalentRadius = PERIODIC_TABLE[element2].covalent_radius_pm / 100;
-    }
+    order?: number,
+): ElementsBond {
+    const element1CovalentRadius = convertRadiusToAngstrom(
+        PERIODIC_TABLE[element1].covalent_radius_pm,
+    );
+    const element2CovalentRadius = convertRadiusToAngstrom(
+        PERIODIC_TABLE[element2].covalent_radius_pm,
+    );
     return {
         elements: [element1, element2],
         energy: {
@@ -112,11 +136,12 @@ export function defaultElementsBondsDataEntry(
  * @param order {Number} the bond number
  * @returns {Array}
  */
-export function getElementsBondsData(element1: string, element2: string, order = undefined) {
+export function getElementsBondsData(
+    element1: string,
+    element2: string,
+    order?: number,
+): ElementsBond[] {
     const defaultElementsBondsData = defaultElementsBondsDataEntry(element1, element2, order);
-    if (!defaultElementsBondsData) {
-        return [];
-    }
     const bondsData = filterBondsDataByElementsAndOrder(ELEMENT_BONDS, element1, element2, order);
     return bondsData.length ? bondsData : [defaultElementsBondsData];
 }
@@ -130,20 +155,14 @@ export function getElementsBondsData(element1: string, element2: string, order =
  * A value of 1.0 is chosen so that if this value is used to set a new lattice size, then the lattice size
  * will not collapse to 0, but will instead have a size of at least 1.0 angstrom.
  *
+ * If the element exists but its atomic radius is unknown (e.g. noble gases) then 0 is returned.
+ *
  * @param elementSymbol {String}
  * @returns {Number}
  */
-export function getElementAtomicRadius(elementSymbol: string) {
+export function getElementAtomicRadius(elementSymbol: string): number {
     const config = PERIODIC_TABLE[elementSymbol];
-    if (!PERIODIC_TABLE[elementSymbol].atomic_radius_pm) {
-        throw new Error(
-            `Element symbol "${elementSymbol}" not found in PERIODIC_TABLE. Returning default atomic radius of 1.0 angstrom.`,
-        );
-    }
-    if (config) {
-        return PERIODIC_TABLE[elementSymbol].atomic_radius_pm / 100;
-    }
-    return 1.0;
+    return config ? convertRadiusToAngstrom(config.atomic_radius_pm) : 1.0;
 }
 
 /**
@@ -175,10 +194,17 @@ export function getAtomicPropertiesFlat({
     properties = [],
     propertiesMap = {},
     separator = ":",
-}) {
-    const allProperties: { [x: string]: any }[] = [];
+}: {
+    elements?: string[];
+    properties?: string[];
+    propertiesMap?: Record<string, string>;
+    separator?: string;
+}): Record<string, string | number>[] {
+    const allProperties: Record<string, string | number>[] = [];
     const filteredElems = elements.filter((e) => ChemicalElement.isValidSymbol(e));
-    const filteredProps = properties.filter((p) => ChemicalElement.isValidProperty(p));
+    const filteredProps = properties.filter((p) =>
+        ChemicalElement.isValidProperty(p),
+    ) as (keyof PeriodicTableEntry)[];
 
     filteredProps.forEach((prop) => {
         // eslint-disable-next-line no-prototype-builtins
@@ -186,7 +212,7 @@ export function getAtomicPropertiesFlat({
         filteredElems.forEach((elem) => {
             const key = `${pName}${separator}${elem}`;
             const val = PERIODIC_TABLE[elem][prop];
-            if (val !== null && val !== "" && !Array.isArray(val)) {
+            if (val !== "") {
                 allProperties.push({ [key]: val });
             }
         });

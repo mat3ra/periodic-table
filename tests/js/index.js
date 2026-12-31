@@ -7,6 +7,7 @@ import {
     filterBondsDataByElementsAndOrder,
     getAtomicPropertiesFlat,
     getElectronegativity,
+    getElementAtomicRadius,
     getElementsBondsData,
     PERIODIC_TABLE,
     UNITS,
@@ -207,5 +208,32 @@ propertyListCases.forEach(({ elm, props, propMap, res }) => {
                 }),
             ).to.deep.equal(res);
         });
+    });
+});
+
+describe("Element:AtomicRadius", () => {
+    it("should return the radius in angstroms", () => {
+        expect(getElementAtomicRadius("H")).to.be.equal(0.25);
+    });
+
+    it("should return 0 for an element with unknown radius", () => {
+        expect(PERIODIC_TABLE.He.atomic_radius_pm).to.be.equal("");
+        expect(getElementAtomicRadius("He")).to.be.equal(0);
+    });
+
+    it("should return 1 for an unknown element", () => {
+        expect(getElementAtomicRadius("Xx")).to.be.equal(1);
+    });
+});
+
+describe("Bonds:DefaultLength", () => {
+    it("should return the sum of covalent radii in angstroms", () => {
+        expect(defaultElementsBondsDataEntry("H", "C").length.value).to.be.closeTo(1.08, 1e-10);
+    });
+
+    it("should count an unknown covalent radius as 0", () => {
+        expect(PERIODIC_TABLE.Bk.covalent_radius_pm).to.be.equal("");
+        expect(defaultElementsBondsDataEntry("H", "Bk").length.value).to.be.equal(0.32);
+        expect(defaultElementsBondsDataEntry("Bk", "Bk").length.value).to.be.equal(0);
     });
 });

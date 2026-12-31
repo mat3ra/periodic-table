@@ -1,9 +1,9 @@
 // eslint-disable-next-line import/no-cycle
-import { ELEMENT_COLORS, PERIODIC_TABLE } from "./index";
+import { ELEMENT_COLORS, PERIODIC_TABLE, PeriodicTableEntry } from "./index";
 import { CONVERSION, convertUnit, UNITS } from "./units";
 
 export class ChemicalElement {
-    private _properties: any;
+    private _properties: PeriodicTableEntry;
 
     private _symbol: string;
 
@@ -117,7 +117,7 @@ export class ChemicalElement {
     }
 
     static get colors() {
-        return ELEMENT_COLORS as { [symbol: string]: string };
+        return ELEMENT_COLORS;
     }
 
     static getColorBySymbol(symbol: string) {
